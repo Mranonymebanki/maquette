@@ -1,0 +1,1710 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ASTAR — Maquette Expert-comptable & Portail client</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #060608;
+      --surface: #0f0e12;
+      --surface2: #16141c;
+      --border: rgba(201, 168, 76, 0.18);
+      --gold: #e8c567;
+      --gold-dim: #8b6914;
+      --text: #f4f0e8;
+      --muted: #9a958a;
+      --healthy: #4ade80;
+      --warning: #fbbf24;
+      --critical: #f87171;
+      --accent: #6366f1;
+      --radius: 10px;
+      --shadow: 0 8px 32px rgba(0,0,0,.45);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: "DM Sans", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+
+    /* ── Sélecteur de vue ── */
+    .view-switcher {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 20px;
+      background: rgba(6,6,8,.92);
+      backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .view-switcher span {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: .12em;
+      color: var(--muted);
+      margin-right: 12px;
+    }
+
+    .view-btn {
+      padding: 8px 20px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all .2s;
+    }
+
+    .view-btn.active {
+      background: linear-gradient(135deg, var(--gold), var(--gold-dim));
+      color: #060608;
+      border-color: transparent;
+    }
+
+    .view { display: none; }
+    .view.active { display: flex; min-height: calc(100vh - 53px); }
+
+    /* ── Layout commun ── */
+    .sidebar {
+      width: 240px;
+      flex-shrink: 0;
+      background: rgba(10,9,12,.92);
+      border-right: 1px solid var(--border);
+      padding: 20px 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 20px 24px;
+      border-bottom: 1px solid rgba(201,168,76,.08);
+      margin-bottom: 16px;
+    }
+
+    .logo-mark {
+      width: 32px; height: 32px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, var(--gold), var(--gold-dim));
+      display: grid; place-items: center;
+      font-weight: 700; font-size: 13px; color: #060608;
+    }
+
+    .logo-text { font-weight: 700; font-size: 15px; }
+    .logo-sub { font-size: 10px; color: var(--muted); }
+
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 20px;
+      font-size: 13px;
+      color: var(--muted);
+      cursor: pointer;
+      border-left: 2px solid transparent;
+      transition: all .15s;
+    }
+
+    .nav-item:hover { color: var(--text); background: rgba(255,255,255,.03); }
+    .nav-item.active { color: var(--gold); border-left-color: var(--gold); background: rgba(232,197,103,.06); }
+
+    .nav-icon { width: 18px; text-align: center; opacity: .7; }
+
+    .main { flex: 1; overflow: auto; padding: 28px 32px; }
+
+    h1 { font-size: 22px; font-weight: 700; margin-bottom: 4px; }
+    .subtitle { font-size: 13px; color: var(--muted); margin-bottom: 24px; }
+
+    /* ── Cards & KPIs ── */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+
+    .kpi {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+    }
+
+    .kpi-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+    .kpi-value { font-size: 28px; font-weight: 700; margin-top: 4px; }
+    .kpi-value.critical { color: var(--critical); }
+    .kpi-value.warning { color: var(--warning); }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      margin-bottom: 20px;
+      overflow: hidden;
+    }
+
+    .card-header {
+      padding: 14px 18px;
+      border-bottom: 1px solid rgba(255,255,255,.06);
+      font-size: 14px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .card-body { padding: 16px 18px; }
+
+    /* ── Badges ── */
+    .badge {
+      display: inline-block;
+      padding: 2px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .badge-healthy { background: rgba(74,222,128,.15); color: var(--healthy); }
+    .badge-warning { background: rgba(251,191,36,.15); color: var(--warning); }
+    .badge-critical { background: rgba(248,113,113,.15); color: var(--critical); }
+    .badge-outline { border: 1px solid var(--border); color: var(--muted); }
+    .badge-gold { background: rgba(232,197,103,.15); color: var(--gold); }
+
+    /* ── Table ── */
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th {
+      text-align: left;
+      padding: 10px 14px;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      color: var(--muted);
+      border-bottom: 1px solid rgba(255,255,255,.06);
+    }
+    td {
+      padding: 12px 14px;
+      border-bottom: 1px solid rgba(255,255,255,.04);
+      vertical-align: middle;
+    }
+    tr:hover td { background: rgba(255,255,255,.02); }
+
+    /* ── Buttons ── */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 14px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      border: none;
+      transition: all .15s;
+    }
+    .btn-primary { background: linear-gradient(135deg, var(--gold), var(--gold-dim)); color: #060608; }
+    .btn-secondary { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+    .btn-ghost { background: transparent; color: var(--muted); border: 1px solid transparent; }
+    .btn-ghost:hover { color: var(--text); border-color: var(--border); }
+    .btn-sm { padding: 4px 10px; font-size: 11px; }
+
+    .btn-group { display: flex; flex-wrap: wrap; gap: 6px; }
+
+    /* ── Progress ── */
+    .progress {
+      height: 6px;
+      background: var(--surface2);
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 8px 0;
+    }
+    .progress-bar {
+      height: 100%;
+      background: linear-gradient(90deg, var(--gold-dim), var(--gold));
+      border-radius: 999px;
+    }
+
+    /* ── Kanban tâches ── */
+    .kanban {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+
+    .kanban-col {
+      background: var(--surface2);
+      border: 1px solid rgba(255,255,255,.05);
+      border-radius: var(--radius);
+      padding: 12px;
+      min-height: 120px;
+    }
+
+    .kanban-col h4 {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+
+    .task-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+      font-size: 12px;
+    }
+
+    .task-card .due { font-size: 10px; color: var(--critical); margin-top: 4px; }
+
+    /* ── Timeline ── */
+    .timeline { border-left: 2px solid var(--border); padding-left: 20px; }
+    .timeline-item { position: relative; margin-bottom: 18px; font-size: 13px; }
+    .timeline-item::before {
+      content: "";
+      position: absolute;
+      left: -25px; top: 6px;
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--gold);
+    }
+    .timeline-date { font-size: 11px; color: var(--muted); }
+
+    /* ── Checklist ── */
+    .checklist-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 0;
+      font-size: 13px;
+      border-bottom: 1px solid rgba(255,255,255,.04);
+    }
+
+    /* ── Grid 2 cols ── */
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+
+    @media (max-width: 900px) {
+      .view.active { flex-direction: column; }
+      .sidebar { width: 100%; flex-direction: row; flex-wrap: wrap; padding: 12px; }
+      .nav-item { padding: 8px 12px; }
+      .kanban { grid-template-columns: 1fr 1fr; }
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+
+    /* ══════════════════════════════════════
+       PORTAIL CLIENT — style plus clair
+    ══════════════════════════════════════ */
+    #view-client { background: #f8f7f4; color: #1a1814; }
+    #view-client .portal-header {
+      background: #fff;
+      border-bottom: 1px solid #e8e4dc;
+      padding: 16px 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    #view-client .portal-header .cabinet-name { font-size: 11px; color: #7a756a; text-transform: uppercase; letter-spacing: .08em; }
+    #view-client .portal-header h1 { font-size: 18px; color: #1a1814; }
+    #view-client .portal-header .email { font-size: 12px; color: #7a756a; }
+
+    #view-client .portal-nav {
+      display: flex;
+      gap: 4px;
+      background: #fff;
+      border-bottom: 1px solid #e8e4dc;
+      padding: 0 28px;
+    }
+
+    #view-client .portal-nav a {
+      padding: 12px 16px;
+      font-size: 13px;
+      font-weight: 500;
+      color: #7a756a;
+      text-decoration: none;
+      border-bottom: 2px solid transparent;
+    }
+
+    #view-client .portal-nav a.active {
+      color: #8b6914;
+      border-bottom-color: #e8c567;
+    }
+
+    #view-client .portal-main { padding: 28px; max-width: 960px; margin: 0 auto; width: 100%; }
+
+    #view-client .kpi {
+      background: #fff;
+      border: 1px solid #e8e4dc;
+    }
+
+    #view-client .kpi-label { color: #7a756a; }
+    #view-client .kpi-value { color: #1a1814; }
+
+    #view-client .card {
+      background: #fff;
+      border: 1px solid #e8e4dc;
+    }
+
+    #view-client .card-header { border-bottom-color: #e8e4dc; color: #1a1814; }
+    #view-client .subtitle { color: #7a756a; }
+
+    #view-client th { color: #7a756a; border-bottom-color: #e8e4dc; }
+    #view-client td { border-bottom-color: #f0ece4; color: #1a1814; }
+
+    #view-client .btn-primary {
+      background: linear-gradient(135deg, #e8c567, #8b6914);
+      color: #060608;
+    }
+
+    #view-client .btn-secondary {
+      background: #f8f7f4;
+      border-color: #e8e4dc;
+      color: #1a1814;
+    }
+
+    #view-client .badge-outline { border-color: #e8e4dc; color: #7a756a; }
+
+    .upload-zone {
+      border: 2px dashed #d4cfc4;
+      border-radius: var(--radius);
+      padding: 32px;
+      text-align: center;
+      color: #7a756a;
+      font-size: 13px;
+      cursor: pointer;
+      transition: border-color .2s;
+    }
+
+    .upload-zone:hover { border-color: #e8c567; color: #8b6914; }
+
+    .maquette-note {
+      text-align: center;
+      padding: 8px;
+      font-size: 11px;
+      color: var(--muted);
+      background: rgba(232,197,103,.05);
+      border-top: 1px solid var(--border);
+    }
+
+    #view-client .maquette-note { color: #7a756a; background: #fff8e6; border-top-color: #e8e4dc; }
+
+    .tag { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 10px; background: rgba(99,102,241,.15); color: #818cf8; margin-right: 4px; }
+
+    .section-tabs {
+      display: flex;
+      gap: 4px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+
+    .section-tab {
+      padding: 6px 14px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+    }
+
+    .section-tab.active { background: rgba(232,197,103,.1); color: var(--gold); border-color: rgba(232,197,103,.3); }
+
+    .expert-panel { display: none; }
+    .expert-panel.active { display: block; }
+
+    .client-panel { display: none; }
+    .client-panel.active { display: block; }
+
+    /* ── Wizard facturation ── */
+    .wizard-steps {
+      display: flex;
+      gap: 0;
+      margin-bottom: 28px;
+      overflow-x: auto;
+    }
+
+    .wizard-step {
+      flex: 1;
+      min-width: 100px;
+      text-align: center;
+      position: relative;
+      padding-bottom: 8px;
+    }
+
+    .wizard-step::after {
+      content: "";
+      position: absolute;
+      top: 14px;
+      left: 50%;
+      width: 100%;
+      height: 2px;
+      background: var(--border);
+      z-index: 0;
+    }
+
+    .wizard-step:last-child::after { display: none; }
+
+    .wizard-step-num {
+      width: 28px; height: 28px;
+      border-radius: 50%;
+      border: 2px solid var(--border);
+      background: var(--surface2);
+      display: inline-grid;
+      place-items: center;
+      font-size: 12px;
+      font-weight: 700;
+      position: relative;
+      z-index: 1;
+      margin-bottom: 6px;
+    }
+
+    .wizard-step.done .wizard-step-num {
+      background: rgba(74,222,128,.2);
+      border-color: var(--healthy);
+      color: var(--healthy);
+    }
+
+    .wizard-step.active .wizard-step-num {
+      background: linear-gradient(135deg, var(--gold), var(--gold-dim));
+      border-color: transparent;
+      color: #060608;
+    }
+
+    .wizard-step-label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+    .wizard-step.active .wizard-step-label { color: var(--gold); }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    .form-field label {
+      display: block;
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 4px;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+    }
+
+    .form-field input, .form-field select, .form-field textarea {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface2);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13px;
+    }
+
+    .form-field.full { grid-column: 1 / -1; }
+
+    .ligne-facture {
+      display: grid;
+      grid-template-columns: 2fr 60px 90px 80px 90px 32px;
+      gap: 8px;
+      align-items: center;
+      padding: 10px 0;
+      border-bottom: 1px solid rgba(255,255,255,.05);
+      font-size: 12px;
+    }
+
+    .ligne-facture.header { color: var(--muted); font-size: 10px; text-transform: uppercase; }
+
+    /* ── Aperçu facture ── */
+    .invoice-preview {
+      background: #fff;
+      color: #1a1814;
+      border-radius: var(--radius);
+      padding: 28px 32px;
+      font-size: 12px;
+      box-shadow: var(--shadow);
+      max-width: 520px;
+    }
+
+    .invoice-preview .inv-header {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 24px;
+      padding-bottom: 16px;
+      border-bottom: 2px solid #e8c567;
+    }
+
+    .invoice-preview .inv-title { font-size: 22px; font-weight: 700; color: #8b6914; }
+    .invoice-preview .inv-num { font-size: 14px; font-weight: 600; margin-top: 4px; }
+
+    .invoice-preview table { width: 100%; margin: 16px 0; font-size: 11px; }
+    .invoice-preview th { background: #f8f7f4; padding: 8px; text-align: left; color: #7a756a; }
+    .invoice-preview td { padding: 8px; border-bottom: 1px solid #f0ece4; }
+
+    .invoice-preview .totals { text-align: right; margin-top: 12px; }
+    .invoice-preview .totals .ttc { font-size: 16px; font-weight: 700; color: #8b6914; }
+
+    .split-layout {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+
+    @media (max-width: 1100px) { .split-layout { grid-template-columns: 1fr; } }
+
+    /* ── Pipeline réception e-facture ── */
+    .pipeline {
+      display: flex;
+      align-items: stretch;
+      gap: 0;
+      overflow-x: auto;
+      padding: 8px 0 16px;
+    }
+
+    .pipe-step {
+      flex: 1;
+      min-width: 120px;
+      text-align: center;
+      position: relative;
+    }
+
+    .pipe-box {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 10px;
+      margin: 0 4px;
+      min-height: 90px;
+    }
+
+    .pipe-step.done .pipe-box { border-color: rgba(74,222,128,.4); background: rgba(74,222,128,.06); }
+    .pipe-step.current .pipe-box { border-color: var(--gold); background: rgba(232,197,103,.08); box-shadow: 0 0 0 1px rgba(232,197,103,.2); }
+    .pipe-step.pending .pipe-box { opacity: .45; }
+
+    .pipe-icon { font-size: 20px; margin-bottom: 6px; }
+    .pipe-label { font-size: 11px; font-weight: 600; }
+    .pipe-date { font-size: 10px; color: var(--muted); margin-top: 4px; }
+
+    .pipe-arrow {
+      position: absolute;
+      right: -8px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--muted);
+      font-size: 14px;
+      z-index: 2;
+    }
+
+    .pipe-step:last-child .pipe-arrow { display: none; }
+
+    .flow-compare {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-top: 20px;
+    }
+
+    @media (max-width: 900px) { .flow-compare { grid-template-columns: 1fr; } }
+
+    .flow-side {
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    .flow-side-header {
+      padding: 10px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--surface2);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .flow-side-body { padding: 14px; font-size: 12px; }
+
+    #view-client .flow-side { border-color: #e8e4dc; }
+    #view-client .flow-side-header { background: #f8f7f4; border-bottom-color: #e8e4dc; }
+
+    .facture-detail-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: flex-start;
+      margin-bottom: 20px;
+    }
+
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .meta-item {
+      background: var(--surface2);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 11px;
+    }
+
+    .meta-item .lbl { color: var(--muted); text-transform: uppercase; font-size: 9px; letter-spacing: .06em; }
+    .meta-item .val { font-weight: 600; margin-top: 2px; font-size: 13px; }
+
+    #view-client .meta-item { background: #f8f7f4; border: 1px solid #e8e4dc; }
+    #view-client .meta-item .lbl { color: #7a756a; }
+
+    .sub-tabs { margin-bottom: 20px; }
+
+    .alert-box {
+      padding: 12px 14px;
+      border-radius: 8px;
+      font-size: 12px;
+      margin-bottom: 16px;
+      border: 1px solid rgba(232,197,103,.3);
+      background: rgba(232,197,103,.08);
+      color: var(--gold);
+    }
+
+    #view-client .alert-box {
+      background: #fff8e6;
+      border-color: #e8c567;
+      color: #8b6914;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Switcher global Expert / Client -->
+  <div class="view-switcher">
+    <span>Maquette ASTAR</span>
+    <button class="view-btn active" data-view="expert" onclick="switchView('expert')">Espace expert-comptable</button>
+    <button class="view-btn" data-view="client" onclick="switchView('client')">Portail client EC</button>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════
+       VUE 1 — EXPERT-COMPTABLE (Cabinet)
+  ═══════════════════════════════════════════════════════════ -->
+  <div id="view-expert" class="view active">
+
+    <aside class="sidebar">
+      <div class="logo">
+        <div class="logo-mark">A</div>
+        <div>
+          <div class="logo-text">ASTAR</div>
+          <div class="logo-sub">Cabinet Dupont &amp; Associés</div>
+        </div>
+      </div>
+      <nav>
+        <div class="nav-item active" onclick="showExpertPanel('dashboard')"><span class="nav-icon">◉</span> Tableau de bord</div>
+        <div class="nav-item" onclick="showExpertPanel('clients')"><span class="nav-icon">▤</span> Mes clients</div>
+        <div class="nav-item" onclick="showExpertPanel('dossier')"><span class="nav-icon">◈</span> Fiche dossier</div>
+        <div class="nav-item" onclick="showExpertPanel('facturation')"><span class="nav-icon">€</span> Facturation</div>
+        <div class="nav-item" onclick="showExpertPanel('documents')"><span class="nav-icon">▣</span> Documents</div>
+        <div class="nav-item" onclick="showExpertPanel('tasks')"><span class="nav-icon">☑</span> Tâches</div>
+        <div class="nav-item"><span class="nav-icon">◔</span> Notifications <span class="badge badge-critical" style="margin-left:auto">3</span></div>
+        <div class="nav-item"><span class="nav-icon">⬡</span> Pennylane</div>
+        <div class="nav-item"><span class="nav-icon">⚙</span> Paramètres</div>
+      </nav>
+    </aside>
+
+    <main class="main">
+
+      <!-- Panel: Dashboard matinal -->
+      <div id="panel-dashboard" class="expert-panel active">
+        <h1>Tableau de bord matinal</h1>
+        <p class="subtitle">Samedi 20 juin 2026 — Priorités du jour</p>
+
+        <div class="kpi-grid">
+          <div class="kpi"><div class="kpi-label">Clients actifs</div><div class="kpi-value">47</div></div>
+          <div class="kpi"><div class="kpi-label">Dossiers critiques</div><div class="kpi-value critical">5</div></div>
+          <div class="kpi"><div class="kpi-label">Docs en attente</div><div class="kpi-value warning">12</div></div>
+          <div class="kpi"><div class="kpi-label">Tâches en retard</div><div class="kpi-value critical">8</div></div>
+          <div class="kpi"><div class="kpi-label">TVA à préparer</div><div class="kpi-value warning">6</div></div>
+          <div class="kpi"><div class="kpi-label">Portail inactif 90j+</div><div class="kpi-value">3</div></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">Dossiers à traiter en priorité <span class="badge badge-critical">Action urgente</span></div>
+          <div class="card-body" style="padding:0">
+            <table>
+              <thead><tr><th>Client</th><th>Santé</th><th>Docs</th><th>Tâches</th><th>Tags</th><th></th></tr></thead>
+              <tbody>
+                <tr>
+                  <td><strong>SARL Martin BTP</strong><br><span style="font-size:11px;color:var(--muted)">SIREN 823 456 789</span></td>
+                  <td><span class="badge badge-critical">32% · Urgent</span></td>
+                  <td>4 en attente</td>
+                  <td>2 retard</td>
+                  <td><span class="tag">BTP</span><span class="tag">Retard paiement</span></td>
+                  <td><button class="btn btn-primary btn-sm">Ouvrir</button></td>
+                </tr>
+                <tr>
+                  <td><strong>EURL Resto Le Gourmet</strong></td>
+                  <td><span class="badge badge-warning">58% · Attention</span></td>
+                  <td>2 en attente</td>
+                  <td>1 retard</td>
+                  <td><span class="tag">Restauration</span></td>
+                  <td><button class="btn btn-secondary btn-sm">Ouvrir</button></td>
+                </tr>
+                <tr>
+                  <td><strong>SAS TechFlow</strong></td>
+                  <td><span class="badge badge-warning">71% · Attention</span></td>
+                  <td>1 refusé</td>
+                  <td>—</td>
+                  <td><span class="tag">VIP</span><span class="tag">E-commerce</span></td>
+                  <td><button class="btn btn-secondary btn-sm">Ouvrir</button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Panel: Mes clients -->
+      <div id="panel-clients" class="expert-panel">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:20px">
+          <div>
+            <h1>Mes clients</h1>
+            <p class="subtitle">Cabinet Dupont &amp; Associés — 47 dossiers actifs</p>
+          </div>
+          <button class="btn btn-primary">+ Wizard onboarding</button>
+        </div>
+
+        <div class="card">
+          <div class="card-body" style="padding:0">
+            <table>
+              <thead>
+                <tr>
+                  <th>Client</th><th>SIREN</th><th>Santé</th><th>Complétion</th>
+                  <th>Impayées</th><th>Portail</th><th>Pièces</th><th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>SARL Martin BTP</strong></td>
+                  <td>823 456 789</td>
+                  <td><span class="badge badge-critical">32%</span></td>
+                  <td>45%</td>
+                  <td><span class="badge badge-critical">2</span></td>
+                  <td>1 actif</td>
+                  <td><span class="badge badge-outline">4 attente</span></td>
+                  <td><div class="btn-group"><button class="btn btn-secondary btn-sm">Fiche</button><button class="btn btn-ghost btn-sm">Portail</button></div></td>
+                </tr>
+                <tr>
+                  <td><strong>SAS TechFlow</strong></td>
+                  <td>901 234 567</td>
+                  <td><span class="badge badge-healthy">88%</span></td>
+                  <td>100%</td>
+                  <td>0</td>
+                  <td>2 actifs</td>
+                  <td>—</td>
+                  <td><div class="btn-group"><button class="btn btn-secondary btn-sm">Fiche</button><button class="btn btn-ghost btn-sm">Facturation</button></div></td>
+                </tr>
+                <tr>
+                  <td><strong>EURL Resto Le Gourmet</strong></td>
+                  <td>512 789 012</td>
+                  <td><span class="badge badge-warning">58%</span></td>
+                  <td>72%</td>
+                  <td>0</td>
+                  <td>0 actif</td>
+                  <td><span class="badge badge-outline">2 attente</span></td>
+                  <td><div class="btn-group"><button class="btn btn-secondary btn-sm">Fiche</button><button class="btn btn-ghost btn-sm">Compta</button></div></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Panel: Fiche dossier -->
+      <div id="panel-dossier" class="expert-panel">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:20px">
+          <div>
+            <h1>SARL Martin BTP</h1>
+            <p class="subtitle">SIREN 823 456 789 · PA Pennylane · Exercice 2025 (01/01 → 31/12)</p>
+          </div>
+          <span class="badge badge-critical">Santé 32% · Action urgente</span>
+        </div>
+
+        <div class="btn-group" style="margin-bottom:24px">
+          <button class="btn btn-primary btn-sm">Facturation</button>
+          <button class="btn btn-secondary btn-sm">Compta &amp; FEC</button>
+          <button class="btn btn-secondary btn-sm">CRM</button>
+          <button class="btn btn-secondary btn-sm">Documents</button>
+          <button class="btn btn-secondary btn-sm">Tâches</button>
+          <button class="btn btn-secondary btn-sm">Timeline</button>
+          <button class="btn btn-ghost btn-sm">Portail client</button>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">Onboarding — 45%</div>
+            <div class="card-body">
+              <div class="progress"><div class="progress-bar" style="width:45%"></div></div>
+              <div class="checklist-item"><span>Identité entreprise</span><span class="badge badge-healthy">OK</span></div>
+              <div class="checklist-item"><span>Dirigeant renseigné</span><span class="badge badge-healthy">OK</span></div>
+              <div class="checklist-item"><span>Paramètres comptables</span><span class="badge badge-healthy">OK</span></div>
+              <div class="checklist-item"><span>Invitation portail</span><span class="badge badge-outline">Non fait</span></div>
+              <div class="checklist-item"><span>Compte bancaire</span><span class="badge badge-outline">Non fait</span></div>
+              <div class="checklist-item"><span>Profil facturation</span><span class="badge badge-outline">Non fait</span></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">Notes internes</div>
+            <div class="card-body">
+              <div style="background:var(--surface2);border-radius:8px;padding:12px;margin-bottom:10px;font-size:13px">
+                <strong>Client difficile</strong> — Ne jamais appeler avant 14h.
+                <p style="font-size:11px;color:var(--muted);margin-top:6px">Pierre · il y a 2 jours · privé</p>
+              </div>
+              <div style="background:var(--surface2);border-radius:8px;padding:12px;font-size:13px">
+                Banque en cours de changement — attendre RIB Crédit Agricole.
+                <p style="font-size:11px;color:var(--muted);margin-top:6px">Julie · il y a 1 semaine</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">Mandats &amp; exercices comptables</div>
+          <div class="card-body">
+            <div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:16px">
+              <div style="flex:1;min-width:140px;background:var(--surface2);padding:12px;border-radius:8px;font-size:12px">
+                <div style="color:var(--muted);font-size:10px;text-transform:uppercase">Exercice courant</div>
+                <strong>2025</strong> · 01/01 → 31/12 · <span class="badge badge-gold">Ouvert</span>
+              </div>
+              <div style="flex:1;min-width:140px;background:var(--surface2);padding:12px;border-radius:8px;font-size:12px">
+                <div style="color:var(--muted);font-size:10px;text-transform:uppercase">Mandat TVA</div>
+                Signé 12/03/2025 · expire 12/03/2027
+              </div>
+              <div style="flex:1;min-width:140px;background:var(--surface2);padding:12px;border-radius:8px;font-size:12px">
+                <div style="color:var(--muted);font-size:10px;text-transform:uppercase">Lettre de mission</div>
+                <span class="badge badge-outline">Manquante</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Panel: Facturation — création + réception -->
+      <div id="panel-facturation" class="expert-panel">
+        <div class="facture-detail-header">
+          <div>
+            <h1>Facturation dossier</h1>
+            <p class="subtitle">SARL Martin BTP · B2B · PA Pennylane · E-facture readiness 87%</p>
+          </div>
+          <div class="btn-group">
+            <button class="btn btn-primary btn-sm" onclick="showFactSub('create')">+ Nouvelle facture</button>
+            <button class="btn btn-secondary btn-sm" onclick="showFactSub('list')">Liste</button>
+            <button class="btn btn-secondary btn-sm" onclick="showFactSub('reception')">Réception &amp; cycle de vie</button>
+          </div>
+        </div>
+
+        <div class="alert-box">
+          PDF et e-mail ne suffisent plus en B2B — émission via Factur-X / UBL / CII via PA Pennylane. Le client reçoit sur son portail sans accès Pennylane.
+        </div>
+
+        <!-- Sous-onglet : Création -->
+        <div id="fact-sub-create" class="fact-sub active">
+          <div class="wizard-steps">
+            <div class="wizard-step done"><div class="wizard-step-num">✓</div><div class="wizard-step-label">Compte</div></div>
+            <div class="wizard-step done"><div class="wizard-step-num">✓</div><div class="wizard-step-label">Émetteur</div></div>
+            <div class="wizard-step done"><div class="wizard-step-num">✓</div><div class="wizard-step-label">Client</div></div>
+            <div class="wizard-step active"><div class="wizard-step-num">4</div><div class="wizard-step-label">Lignes</div></div>
+            <div class="wizard-step"><div class="wizard-step-num">5</div><div class="wizard-step-label">Validation</div></div>
+          </div>
+
+          <div class="split-layout">
+            <div>
+              <div class="card">
+                <div class="card-header">Étape 4 — Lignes de facture</div>
+                <div class="card-body">
+                  <div class="section-tabs sub-tabs">
+                    <button class="section-tab active">Facture classique</button>
+                    <button class="section-tab">Acompte</button>
+                    <button class="section-tab">Devis → Facture</button>
+                  </div>
+
+                  <div class="form-grid" style="margin-bottom:16px">
+                    <div class="form-field">
+                      <label>Type opération</label>
+                      <select><option>Prestation de services</option><option>Vente de biens</option></select>
+                    </div>
+                    <div class="form-field">
+                      <label>Flux client</label>
+                      <select><option selected>B2B (e-facture obligatoire)</option><option>B2C</option></select>
+                    </div>
+                    <div class="form-field">
+                      <label>Date émission</label>
+                      <input type="date" value="2026-06-20" />
+                    </div>
+                    <div class="form-field">
+                      <label>Date échéance</label>
+                      <input type="date" value="2026-07-20" />
+                    </div>
+                    <div class="form-field full">
+                      <label>Objet</label>
+                      <input type="text" value="Travaux rénovation local commercial — tranche 2" />
+                    </div>
+                  </div>
+
+                  <div class="ligne-facture header">
+                    <span>Description</span><span>Qté</span><span>PU HT</span><span>TVA</span><span>Total HT</span><span></span>
+                  </div>
+                  <div class="ligne-facture">
+                    <input type="text" value="Main d'œuvre pose carrelage" style="padding:6px 8px;border-radius:6px;border:1px solid var(--border);background:var(--surface2);color:var(--text);font-size:12px" />
+                    <input type="number" value="40" style="padding:6px;border-radius:6px;border:1px solid var(--border);background:var(--surface2);color:var(--text);font-size:12px" />
+                    <input type="text" value="65,00" style="padding:6px;border-radius:6px;border:1px solid var(--border);background:var(--surface2);color:var(--text);font-size:12px" />
+                    <span>20%</span>
+                    <span>2 600,00 €</span>
+                    <button class="btn btn-ghost btn-sm">×</button>
+                  </div>
+                  <div class="ligne-facture">
+                    <input type="text" value="Fourniture matériaux" style="padding:6px 8px;border-radius:6px;border:1px solid var(--border);background:var(--surface2);color:var(--text);font-size:12px" />
+                    <input type="number" value="1" style="padding:6px;border-radius:6px;border:1px solid var(--border);background:var(--surface2);color:var(--text);font-size:12px" />
+                    <input type="text" value="1 400,00" style="padding:6px;border-radius:6px;border:1px solid var(--border);background:var(--surface2);color:var(--text);font-size:12px" />
+                    <span>20%</span>
+                    <span>1 400,00 €</span>
+                    <button class="btn btn-ghost btn-sm">×</button>
+                  </div>
+                  <button class="btn btn-ghost btn-sm" style="margin-top:10px">+ Ajouter une ligne</button>
+
+                  <div style="margin-top:20px;padding-top:16px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center">
+                    <div style="font-size:13px">
+                      <strong>Total HT</strong> 4 000,00 € · TVA 800,00 € · <strong style="color:var(--gold)">TTC 4 800,00 €</strong>
+                    </div>
+                    <div class="btn-group">
+                      <button class="btn btn-secondary btn-sm">← Précédent</button>
+                      <button class="btn btn-primary btn-sm">Étape 5 — Valider</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-header">Émetteur &amp; destinataire (étapes 2–3)</div>
+                <div class="card-body">
+                  <div class="grid-2" style="gap:16px">
+                    <div>
+                      <p style="font-size:10px;color:var(--muted);text-transform:uppercase;margin-bottom:8px">Émetteur (SARL Martin BTP)</p>
+                      <p style="font-size:12px"><strong>SARL Martin BTP</strong><br>SIRET 823 456 789 00012<br>FR12 823456789 · SASU<br>12 av. des Artisans, 69003 Lyon</p>
+                    </div>
+                    <div>
+                      <p style="font-size:10px;color:var(--muted);text-transform:uppercase;margin-bottom:8px">Client facturé</p>
+                      <p style="font-size:12px"><strong>Société Immobilière Durand</strong><br>SIRET 432 987 654 00021<br>45 rue de la République, 69002 Lyon<br>contact@durand-immo.fr</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <p style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-bottom:10px">Aperçu temps réel</p>
+              <div class="invoice-preview">
+                <div class="inv-header">
+                  <div>
+                    <div class="inv-title">FACTURE</div>
+                    <div style="font-size:11px;color:#7a756a;margin-top:4px">SARL Martin BTP</div>
+                  </div>
+                  <div style="text-align:right">
+                    <div class="inv-num">F-2026-015</div>
+                    <div style="font-size:10px;color:#7a756a">Émission 20/06/2026</div>
+                    <div style="font-size:10px;color:#7a756a">Échéance 20/07/2026</div>
+                  </div>
+                </div>
+                <div style="display:flex;justify-content:space-between;margin-bottom:16px;font-size:11px">
+                  <div><strong>Facturé à</strong><br>Société Immobilière Durand<br>432 987 654 00021</div>
+                  <div style="text-align:right"><span class="badge badge-outline" style="color:#8b6914;border-color:#e8c567">B2B · E-facture</span></div>
+                </div>
+                <p style="font-size:11px;margin-bottom:12px"><strong>Objet :</strong> Travaux rénovation local commercial — tranche 2</p>
+                <table>
+                  <thead><tr><th>Description</th><th>Qté</th><th>PU HT</th><th>Total HT</th></tr></thead>
+                  <tbody>
+                    <tr><td>Main d'œuvre pose carrelage</td><td>40</td><td>65,00 €</td><td>2 600,00 €</td></tr>
+                    <tr><td>Fourniture matériaux</td><td>1</td><td>1 400,00 €</td><td>1 400,00 €</td></tr>
+                  </tbody>
+                </table>
+                <div class="totals">
+                  <div>Total HT : 4 000,00 €</div>
+                  <div>TVA 20% : 800,00 €</div>
+                  <div class="ttc">Total TTC : 4 800,00 €</div>
+                </div>
+                <p style="font-size:9px;color:#7a756a;margin-top:16px">Paiement à 30 jours · Pénalités 3× taux légal · Indemnité recouvrement 40 €</p>
+              </div>
+
+              <div class="card" style="margin-top:16px">
+                <div class="card-header">Actions après validation (étape 5)</div>
+                <div class="card-body">
+                  <div class="checklist-item"><span>1. Enregistrer brouillon</span><span class="badge badge-outline">brouillon</span></div>
+                  <div class="checklist-item"><span>2. Émettre la facture</span><span class="badge badge-gold">emise</span></div>
+                  <div class="checklist-item"><span>3. Générer écritures comptables (411 / 706 / 44571)</span><span class="badge badge-outline">auto</span></div>
+                  <div class="checklist-item"><span>4. Transmettre Pennylane (Factur-X)</span><span class="badge badge-gold">PA</span></div>
+                  <div class="checklist-item"><span>5. Visible portail client</span><span class="badge badge-healthy">portail</span></div>
+                  <div class="btn-group" style="margin-top:14px">
+                    <button class="btn btn-secondary btn-sm">Enregistrer brouillon</button>
+                    <button class="btn btn-primary btn-sm">Émettre &amp; transmettre</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sous-onglet : Liste -->
+        <div id="fact-sub-list" class="fact-sub" style="display:none">
+          <div class="card">
+            <div class="card-header">Factures du dossier <span class="badge badge-outline">24 factures</span></div>
+            <div class="card-body" style="padding:0">
+              <table>
+                <thead>
+                  <tr>
+                    <th>N°</th><th>Client</th><th>Date</th><th>TTC</th>
+                    <th>Statut</th><th>E-facture</th><th>Pennylane</th><th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr style="background:rgba(232,197,103,.04)">
+                    <td><strong>F-2026-015</strong></td>
+                    <td>Immobilière Durand</td>
+                    <td>20/06/2026</td>
+                    <td>4 800,00 €</td>
+                    <td><span class="badge badge-outline">brouillon</span></td>
+                    <td>—</td>
+                    <td>—</td>
+                    <td><div class="btn-group"><button class="btn btn-primary btn-sm">Émettre</button><button class="btn btn-ghost btn-sm">PDF</button></div></td>
+                  </tr>
+                  <tr>
+                    <td><strong>F-2026-014</strong></td>
+                    <td>Immobilière Durand</td>
+                    <td>15/06/2026</td>
+                    <td>4 800,00 €</td>
+                    <td><span class="badge badge-gold">envoyée</span></td>
+                    <td><span class="badge badge-healthy">recue</span></td>
+                    <td><span class="badge badge-healthy">sync OK</span></td>
+                    <td><div class="btn-group"><button class="btn btn-secondary btn-sm" onclick="showFactSub('reception')">Cycle</button><button class="btn btn-ghost btn-sm">Factur-X</button></div></td>
+                  </tr>
+                  <tr>
+                    <td><strong>F-2026-011</strong></td>
+                    <td>BTP Chantier Plus</td>
+                    <td>02/06/2026</td>
+                    <td>12 350,00 €</td>
+                    <td><span class="badge badge-critical">en_retard</span></td>
+                    <td><span class="badge badge-healthy">envoyee</span></td>
+                    <td><span class="badge badge-healthy">sync OK</span></td>
+                    <td><div class="btn-group"><button class="btn btn-ghost btn-sm">Relancer</button><button class="btn btn-ghost btn-sm">Avoir</button></div></td>
+                  </tr>
+                  <tr>
+                    <td><strong>F-2026-008</strong></td>
+                    <td>Menuiserie Blanc</td>
+                    <td>18/05/2026</td>
+                    <td>2 100,00 €</td>
+                    <td><span class="badge badge-healthy">payée</span></td>
+                    <td><span class="badge badge-healthy">recue</span></td>
+                    <td><span class="badge badge-healthy">sync OK</span></td>
+                    <td><div class="btn-group"><button class="btn btn-ghost btn-sm">PDF</button><button class="btn btn-ghost btn-sm">FEC</button></div></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sous-onglet : Réception & cycle de vie -->
+        <div id="fact-sub-reception" class="fact-sub" style="display:none">
+          <div class="facture-detail-header">
+            <div>
+              <h2 style="font-size:18px">Facture F-2026-014 — Cycle complet</h2>
+              <p class="subtitle">De la création à la réception client · Traçabilité ASTAR + Pennylane + portail</p>
+            </div>
+            <span class="badge badge-healthy">E-facture : recue · 4 800,00 € TTC</span>
+          </div>
+
+          <div class="meta-grid">
+            <div class="meta-item"><div class="lbl">Émetteur</div><div class="val">SARL Martin BTP</div></div>
+            <div class="meta-item"><div class="lbl">Destinataire</div><div class="val">Immobilière Durand</div></div>
+            <div class="meta-item"><div class="lbl">Format</div><div class="val">Factur-X (PDF+XML)</div></div>
+            <div class="meta-item"><div class="lbl">PA / PDP</div><div class="val">Pennylane</div></div>
+            <div class="meta-item"><div class="lbl">Écritures compta</div><div class="val">Générées ✓</div></div>
+            <div class="meta-item"><div class="lbl">Portail client</div><div class="val">Visible ✓</div></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">Pipeline — Émission → Transmission → Réception</div>
+            <div class="card-body">
+              <div class="pipeline">
+                <div class="pipe-step done">
+                  <div class="pipe-box">
+                    <div class="pipe-icon">📝</div>
+                    <div class="pipe-label">Brouillon</div>
+                    <div class="pipe-date">14/06 09:12</div>
+                    <div class="pipe-date">Pierre Dupont</div>
+                  </div>
+                  <span class="pipe-arrow">→</span>
+                </div>
+                <div class="pipe-step done">
+                  <div class="pipe-box">
+                    <div class="pipe-icon">✓</div>
+                    <div class="pipe-label">Émise</div>
+                    <div class="pipe-date">15/06 10:04</div>
+                    <div class="pipe-date">N° F-2026-014</div>
+                  </div>
+                  <span class="pipe-arrow">→</span>
+                </div>
+                <div class="pipe-step done">
+                  <div class="pipe-box">
+                    <div class="pipe-icon">📊</div>
+                    <div class="pipe-label">Compta</div>
+                    <div class="pipe-date">15/06 10:04</div>
+                    <div class="pipe-date">411 · 706 · 44571</div>
+                  </div>
+                  <span class="pipe-arrow">→</span>
+                </div>
+                <div class="pipe-step done">
+                  <div class="pipe-box">
+                    <div class="pipe-icon">⬡</div>
+                    <div class="pipe-label">Pennylane</div>
+                    <div class="pipe-date">15/06 10:05</div>
+                    <div class="pipe-date">POST customer_invoice</div>
+                  </div>
+                  <span class="pipe-arrow">→</span>
+                </div>
+                <div class="pipe-step done">
+                  <div class="pipe-box">
+                    <div class="pipe-icon">📤</div>
+                    <div class="pipe-label">E-facture envoyée</div>
+                    <div class="pipe-date">15/06 10:06</div>
+                    <div class="pipe-date">statut_e_facture: envoyee</div>
+                  </div>
+                  <span class="pipe-arrow">→</span>
+                </div>
+                <div class="pipe-step current">
+                  <div class="pipe-box">
+                    <div class="pipe-icon">📥</div>
+                    <div class="pipe-label">Reçue client</div>
+                    <div class="pipe-date">15/06 14:22</div>
+                    <div class="pipe-date">Webhook Pennylane</div>
+                  </div>
+                  <span class="pipe-arrow">→</span>
+                </div>
+                <div class="pipe-step pending">
+                  <div class="pipe-box">
+                    <div class="pipe-icon">€</div>
+                    <div class="pipe-label">Paiement</div>
+                    <div class="pipe-date">Échéance 15/07</div>
+                    <div class="pipe-date">En attente</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="flow-compare">
+            <div class="flow-side">
+              <div class="flow-side-header">Côté expert (ASTAR)</div>
+              <div class="flow-side-body">
+                <div class="timeline">
+                  <div class="timeline-item">
+                    <strong>Facture créée</strong> — wizard 5 étapes, 2 lignes, 4 800 € TTC
+                    <div class="timeline-date">15/06/2026 10:04 · audit_log: facture.create</div>
+                  </div>
+                  <div class="timeline-item">
+                    <strong>Écritures générées</strong> — Débit 411 / Crédit 706 + 44571
+                    <div class="timeline-date">15/06/2026 10:04 · journal_ecritures</div>
+                  </div>
+                  <div class="timeline-item">
+                    <strong>Transmise Pennylane</strong> — company_id · external_ref F-2026-014
+                    <div class="timeline-date">15/06/2026 10:05 · pennylane_sync_logs</div>
+                  </div>
+                  <div class="timeline-item">
+                    <strong>Webhook reçu</strong> — status: delivered → statut_e_facture: recue
+                    <div class="timeline-date">15/06/2026 14:22 · dossier_events</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="flow-side">
+              <div class="flow-side-header">Côté client (Portail — sans Pennylane)</div>
+              <div class="flow-side-body">
+                <div class="timeline">
+                  <div class="timeline-item">
+                    <strong>Notification</strong> — « Nouvelle facture F-2026-014 disponible »
+                    <div class="timeline-date">15/06/2026 10:07</div>
+                  </div>
+                  <div class="timeline-item">
+                    <strong>Consultation portail</strong> — Jean Martin se connecte, voit la facture
+                    <div class="timeline-date">15/06/2026 11:30 · last_sign_in_at</div>
+                  </div>
+                  <div class="timeline-item">
+                    <strong>Téléchargement PDF</strong> — /api/portal/factures/…/pdf
+                    <div class="timeline-date">15/06/2026 11:31</div>
+                  </div>
+                  <div class="timeline-item">
+                    <strong>Téléchargement Factur-X</strong> — PDF + XML embarqué (zip)
+                    <div class="timeline-date">15/06/2026 11:32 · /api/portal/factures/…/factur-x</div>
+                  </div>
+                  <div class="timeline-item">
+                    <strong>Accusé réception e-facture</strong> — statut visible : « Reçue par votre PA »
+                    <div class="timeline-date">15/06/2026 14:22</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card" style="margin-top:20px">
+            <div class="card-header">Cas d'erreur — exemple F-2026-009 (rejetée)</div>
+            <div class="card-body" style="padding:0">
+              <table>
+                <thead><tr><th>N°</th><th>Statut métier</th><th>E-facture</th><th>Cause</th><th>Action expert</th></tr></thead>
+                <tbody>
+                  <tr>
+                    <td>F-2026-009</td>
+                    <td><span class="badge badge-outline">emise</span></td>
+                    <td><span class="badge badge-critical">rejetee</span></td>
+                    <td style="font-size:12px">SIRET destinataire invalide — webhook Pennylane</td>
+                    <td><button class="btn btn-primary btn-sm">Corriger &amp; réémettre</button></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Panel: Documents -->
+      <div id="panel-documents" class="expert-panel">
+        <h1>Gestion documentaire</h1>
+        <p class="subtitle">File d'attente validation — SARL Martin BTP</p>
+
+        <div class="card">
+          <div class="card-header">Documents en attente <span class="badge badge-warning">4</span></div>
+          <div class="card-body" style="padding:0">
+            <table>
+              <thead><tr><th>Document</th><th>Statut</th><th>Date</th><th>Actions</th></tr></thead>
+              <tbody>
+                <tr>
+                  <td>Relevé bancaire T1 2026.pdf</td>
+                  <td><span class="badge badge-outline">uploaded</span></td>
+                  <td>18/06/2026</td>
+                  <td><div class="btn-group"><button class="btn btn-primary btn-sm">Valider</button><button class="btn btn-ghost btn-sm" style="color:var(--critical)">Refuser</button></div></td>
+                </tr>
+                <tr>
+                  <td>Facture fournisseur EDF.pdf</td>
+                  <td><span class="badge badge-outline">processing</span></td>
+                  <td>17/06/2026</td>
+                  <td><span style="font-size:11px;color:var(--muted)">OCR Pennylane…</span></td>
+                </tr>
+                <tr>
+                  <td>KBIS 2026.pdf</td>
+                  <td><span class="badge badge-critical">rejected</span></td>
+                  <td>10/06/2026</td>
+                  <td><span style="font-size:11px;color:var(--muted)">Illisible — relancer client</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Panel: Tâches -->
+      <div id="panel-tasks" class="expert-panel">
+        <h1>Missions &amp; tâches</h1>
+        <p class="subtitle">SARL Martin BTP — Kanban</p>
+
+        <div class="kanban">
+          <div class="kanban-col">
+            <h4>Not started</h4>
+            <div class="task-card">Préparer TVA T2<div class="due">Échéance 19/07</div></div>
+            <div class="task-card">Demander KBIS</div>
+          </div>
+          <div class="kanban-col">
+            <h4>In progress</h4>
+            <div class="task-card">Demander RIB<div class="due">En retard · 01/06</div></div>
+          </div>
+          <div class="kanban-col">
+            <h4>Blocked</h4>
+            <div class="task-card">Relancer facture impayée<div class="due">Client injoignable</div></div>
+          </div>
+          <div class="kanban-col">
+            <h4>Completed</h4>
+            <div class="task-card">Signer mandat TVA</div>
+            <div class="task-card">Premier exercice comptable</div>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════
+       VUE 2 — PORTAIL CLIENT (Dirigeant)
+  ═══════════════════════════════════════════════════════════ -->
+  <div id="view-client" class="view" style="flex-direction:column">
+
+    <header class="portal-header">
+      <div>
+        <div class="cabinet-name">Cabinet Dupont &amp; Associés</div>
+        <h1>SARL Martin BTP</h1>
+        <div class="email">jean.martin@sarl-martin-btp.fr</div>
+      </div>
+      <button class="btn btn-secondary btn-sm">Déconnexion</button>
+    </header>
+
+    <nav class="portal-nav">
+      <a href="#" class="active" onclick="showClientPanel('accueil');return false">Accueil</a>
+      <a href="#" onclick="showClientPanel('documents');return false">Documents</a>
+      <a href="#" onclick="showClientPanel('pieces');return false">Pièces</a>
+      <a href="#" onclick="showClientPanel('contact');return false">Contact</a>
+    </nav>
+
+    <div class="portal-main">
+
+      <!-- Accueil portail -->
+      <div id="client-accueil" class="client-panel active">
+        <h1 style="font-size:20px;margin-bottom:4px">Bonjour Jean</h1>
+        <p class="subtitle">Votre espace comptable — exercice 2025</p>
+
+        <div class="kpi-grid">
+          <div class="kpi"><div class="kpi-label">Factures émises</div><div class="kpi-value">24</div></div>
+          <div class="kpi"><div class="kpi-label">Impayées</div><div class="kpi-value" style="color:#dc2626">2</div></div>
+          <div class="kpi"><div class="kpi-label">Pièces demandées</div><div class="kpi-value" style="color:#d97706">3</div></div>
+          <div class="kpi"><div class="kpi-label">Exercice</div><div class="kpi-value" style="font-size:18px">2025</div></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">Actions requises</div>
+          <div class="card-body">
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid #f0ece4;font-size:13px">
+              <span>Déposer le relevé bancaire T2 2026</span>
+              <span class="badge badge-outline">Échéance 30/06</span>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid #f0ece4;font-size:13px">
+              <span>Transmettre le nouveau RIB</span>
+              <span class="badge badge-outline">Urgent</span>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 0;font-size:13px">
+              <span>Valider le devis honoraires Q3</span>
+              <button class="btn btn-primary btn-sm">Voir</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Documents portail -->
+      <div id="client-documents" class="client-panel">
+        <h1 style="font-size:20px">Mes documents</h1>
+        <p class="subtitle">Factures et devis — réception et téléchargement Factur-X</p>
+
+        <div class="section-tabs">
+          <button class="section-tab active" onclick="showClientDocTab('list')">Liste (24)</button>
+          <button class="section-tab" onclick="showClientDocTab('detail')">Détail F-2026-014</button>
+          <button class="section-tab">Devis (3)</button>
+        </div>
+
+        <div id="client-doc-list">
+          <div class="card">
+            <div class="card-body" style="padding:0">
+              <table>
+                <thead>
+                  <tr>
+                    <th>N°</th><th>Date</th><th>Client facturé</th><th>TTC</th>
+                    <th>Statut paiement</th><th>E-facture</th><th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr style="background:#fffbeb;cursor:pointer" onclick="showClientDocTab('detail')">
+                    <td><strong>F-2026-014</strong></td>
+                    <td>15/06/2026</td>
+                    <td>Immobilière Durand</td>
+                    <td>4 800,00 €</td>
+                    <td><span class="badge badge-outline">À payer · éch. 15/07</span></td>
+                    <td><span class="badge badge-outline" style="color:#16a34a;border-color:#bbf7d0">✓ Reçue</span></td>
+                    <td><button class="btn btn-primary btn-sm">Voir</button></td>
+                  </tr>
+                  <tr>
+                    <td><strong>F-2026-011</strong></td>
+                    <td>02/06/2026</td>
+                    <td>BTP Chantier Plus</td>
+                    <td>12 350,00 €</td>
+                    <td><span class="badge badge-outline" style="color:#dc2626;border-color:#fecaca">Impayée</span></td>
+                    <td><span class="badge badge-outline" style="color:#16a34a;border-color:#bbf7d0">Envoyée</span></td>
+                    <td><div class="btn-group"><button class="btn btn-secondary btn-sm">PDF</button><button class="btn btn-ghost btn-sm">Factur-X</button></div></td>
+                  </tr>
+                  <tr>
+                    <td><strong>F-2026-008</strong></td>
+                    <td>18/05/2026</td>
+                    <td>Menuiserie Blanc</td>
+                    <td>2 100,00 €</td>
+                    <td><span class="badge badge-outline" style="color:#16a34a;border-color:#bbf7d0">Payée</span></td>
+                    <td><span class="badge badge-outline" style="color:#16a34a;border-color:#bbf7d0">✓ Reçue</span></td>
+                    <td><div class="btn-group"><button class="btn btn-secondary btn-sm">PDF</button><button class="btn btn-ghost btn-sm">Factur-X</button></div></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Détail facture + réception client -->
+        <div id="client-doc-detail" style="display:none">
+          <button class="btn btn-ghost btn-sm" style="margin-bottom:16px" onclick="showClientDocTab('list')">← Retour liste</button>
+
+          <div class="alert-box">
+            Vous recevez ici la facture émise par votre entreprise via votre expert-comptable. Format Factur-X = PDF lisible + données XML pour votre comptabilité.
+          </div>
+
+          <div class="facture-detail-header">
+            <div>
+              <h2 style="font-size:18px;color:#1a1814">Facture F-2026-014</h2>
+              <p class="subtitle">Émise le 15/06/2026 · Échéance 15/07/2026</p>
+            </div>
+            <div class="btn-group">
+              <button class="btn btn-primary btn-sm">Télécharger PDF</button>
+              <button class="btn btn-secondary btn-sm">Télécharger Factur-X</button>
+            </div>
+          </div>
+
+          <div class="meta-grid">
+            <div class="meta-item"><div class="lbl">Montant TTC</div><div class="val">4 800,00 €</div></div>
+            <div class="meta-item"><div class="lbl">Statut paiement</div><div class="val" style="color:#d97706">À payer</div></div>
+            <div class="meta-item"><div class="lbl">E-facture</div><div class="val" style="color:#16a34a">Reçue ✓</div></div>
+            <div class="meta-item"><div class="lbl">Client facturé</div><div class="val">Immobilière Durand</div></div>
+            <div class="meta-item"><div class="lbl">Format</div><div class="val">Factur-X B2B</div></div>
+            <div class="meta-item"><div class="lbl">Cabinet</div><div class="val">Dupont &amp; Associés</div></div>
+          </div>
+
+          <div class="card" style="margin-bottom:20px">
+            <div class="card-header">Votre parcours de réception</div>
+            <div class="card-body">
+              <div class="pipeline">
+                <div class="pipe-step done">
+                  <div class="pipe-box" style="background:#f0fdf4;border-color:#bbf7d0">
+                    <div class="pipe-icon">🔔</div>
+                    <div class="pipe-label" style="color:#1a1814">Notification</div>
+                    <div class="pipe-date">15/06 10:07</div>
+                  </div>
+                  <span class="pipe-arrow">→</span>
+                </div>
+                <div class="pipe-step done">
+                  <div class="pipe-box" style="background:#f0fdf4;border-color:#bbf7d0">
+                    <div class="pipe-icon">👁</div>
+                    <div class="pipe-label" style="color:#1a1814">Consultée</div>
+                    <div class="pipe-date">15/06 11:30</div>
+                  </div>
+                  <span class="pipe-arrow">→</span>
+                </div>
+                <div class="pipe-step done">
+                  <div class="pipe-box" style="background:#f0fdf4;border-color:#bbf7d0">
+                    <div class="pipe-icon">📄</div>
+                    <div class="pipe-label" style="color:#1a1814">PDF téléchargé</div>
+                    <div class="pipe-date">15/06 11:31</div>
+                  </div>
+                  <span class="pipe-arrow">→</span>
+                </div>
+                <div class="pipe-step current">
+                  <div class="pipe-box" style="background:#fffbeb;border-color:#e8c567">
+                    <div class="pipe-icon">📦</div>
+                    <div class="pipe-label" style="color:#1a1814">Factur-X reçu</div>
+                    <div class="pipe-date">15/06 11:32</div>
+                  </div>
+                  <span class="pipe-arrow">→</span>
+                </div>
+                <div class="pipe-step pending">
+                  <div class="pipe-box" style="opacity:.5">
+                    <div class="pipe-icon">€</div>
+                    <div class="pipe-label" style="color:#1a1814">Paiement</div>
+                    <div class="pipe-date">Avant 15/07</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="split-layout">
+            <div class="invoice-preview" style="max-width:none">
+              <div class="inv-header">
+                <div>
+                  <div class="inv-title">FACTURE</div>
+                  <div style="font-size:11px;color:#7a756a">SARL Martin BTP — via Cabinet Dupont</div>
+                </div>
+                <div style="text-align:right">
+                  <div class="inv-num">F-2026-014</div>
+                  <div style="font-size:10px;color:#7a756a">15/06/2026</div>
+                </div>
+              </div>
+              <table>
+                <thead><tr><th>Description</th><th>Qté</th><th>PU HT</th><th>Total HT</th></tr></thead>
+                <tbody>
+                  <tr><td>Main d'œuvre pose carrelage</td><td>40</td><td>65,00 €</td><td>2 600,00 €</td></tr>
+                  <tr><td>Fourniture matériaux</td><td>1</td><td>1 400,00 €</td><td>1 400,00 €</td></tr>
+                </tbody>
+              </table>
+              <div class="totals">
+                <div class="ttc">Total TTC : 4 800,00 €</div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">Contenu Factur-X (ZIP)</div>
+              <div class="card-body" style="font-size:12px;color:#7a756a">
+                <div style="padding:10px;background:#f8f7f4;border-radius:8px;margin-bottom:8px;border:1px solid #e8e4dc">
+                  <strong style="color:#1a1814">facture.pdf</strong><br>
+                  Document lisible — archivage, impression
+                </div>
+                <div style="padding:10px;background:#f8f7f4;border-radius:8px;margin-bottom:8px;border:1px solid #e8e4dc">
+                  <strong style="color:#1a1814">factur-x.xml</strong><br>
+                  Données structurées CII — import compta / PA destinataire
+                </div>
+                <p style="margin-top:12px;font-size:11px">
+                  <strong style="color:#16a34a">Statut e-facture : Reçue</strong><br>
+                  Votre Plateforme Agréée a confirmé la réception le 15/06 à 14h22.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pièces portail -->
+      <div id="client-pieces" class="client-panel">
+        <h1 style="font-size:20px">Pièces comptables</h1>
+        <p class="subtitle">Déposez les documents demandés par votre expert-comptable</p>
+
+        <div class="card" style="margin-bottom:20px">
+          <div class="card-header">Demandes en cours</div>
+          <div class="card-body">
+            <div style="padding:12px;background:#f8f7f4;border-radius:8px;margin-bottom:10px;font-size:13px;border:1px solid #e8e4dc">
+              <strong>Relevé bancaire T2 2026</strong>
+              <p style="color:#7a756a;font-size:12px;margin-top:4px">Format PDF · Échéance 30/06/2026</p>
+              <button class="btn btn-primary btn-sm" style="margin-top:8px">Déposer ce document</button>
+            </div>
+            <div style="padding:12px;background:#f8f7f4;border-radius:8px;font-size:13px;border:1px solid #e8e4dc">
+              <strong>Nouveau RIB</strong>
+              <p style="color:#7a756a;font-size:12px;margin-top:4px">Suite changement de banque</p>
+              <button class="btn btn-primary btn-sm" style="margin-top:8px">Déposer ce document</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="upload-zone">
+          <div style="font-size:32px;margin-bottom:8px">↑</div>
+          Glissez un fichier ici ou cliquez pour parcourir<br>
+          <span style="font-size:11px">PDF, JPG, PNG — max 10 Mo</span>
+        </div>
+
+        <div class="card" style="margin-top:20px">
+          <div class="card-header">Pièces déjà déposées</div>
+          <div class="card-body" style="padding:0">
+            <table>
+              <thead><tr><th>Document</th><th>Statut</th><th>Date</th></tr></thead>
+              <tbody>
+                <tr><td>Relevé bancaire T1 2026.pdf</td><td><span class="badge badge-outline">En validation</span></td><td>18/06/2026</td></tr>
+                <tr><td>KBIS 2026.pdf</td><td><span class="badge badge-outline" style="color:#dc2626">Refusé — illisible</span></td><td>10/06/2026</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Contact portail -->
+      <div id="client-contact" class="client-panel">
+        <h1 style="font-size:20px">Contact cabinet</h1>
+        <p class="subtitle">Votre expert référent</p>
+
+        <div class="card">
+          <div class="card-body">
+            <div style="display:flex;gap:20px;align-items:flex-start;flex-wrap:wrap">
+              <div style="width:56px;height:56px;border-radius:50%;background:linear-gradient(135deg,#e8c567,#8b6914);display:grid;place-items:center;font-weight:700;color:#060608;font-size:20px">PD</div>
+              <div>
+                <strong style="font-size:16px">Pierre Dupont</strong>
+                <p style="color:#7a756a;font-size:13px;margin-top:2px">Expert-comptable · Votre référent</p>
+                <p style="font-size:13px;margin-top:12px">pierre.dupont@cabinet-dupont.fr</p>
+                <p style="font-size:13px">01 23 45 67 89</p>
+                <button class="btn btn-primary" style="margin-top:16px">Envoyer un message</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">Cabinet</div>
+          <div class="card-body" style="font-size:13px;color:#7a756a">
+            <p><strong style="color:#1a1814">Cabinet Dupont &amp; Associés</strong></p>
+            <p>12 rue de la Comptabilité, 75008 Paris</p>
+            <p>contact@cabinet-dupont.fr</p>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <div class="maquette-note" id="maquette-note">
+    Maquette ASTAR · Expert : sidebar → Facturation (création wizard + réception cycle de vie) · Client : Documents → Détail F-2026-014 · Juin 2026
+  </div>
+
+  <script>
+    function switchView(view) {
+      document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+      document.querySelectorAll('.view-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById('view-' + view).classList.add('active');
+      document.querySelector('[data-view="' + view + '"]').classList.add('active');
+    }
+
+    function showExpertPanel(panel) {
+      document.querySelectorAll('.expert-panel').forEach(p => p.classList.remove('active'));
+      document.getElementById('panel-' + panel).classList.add('active');
+      document.querySelectorAll('#view-expert .nav-item').forEach(n => n.classList.remove('active'));
+      event.currentTarget.classList.add('active');
+    }
+
+    function showClientPanel(panel) {
+      document.querySelectorAll('.client-panel').forEach(p => p.classList.remove('active'));
+      document.getElementById('client-' + panel).classList.add('active');
+      document.querySelectorAll('.portal-nav a').forEach(a => a.classList.remove('active'));
+      event.currentTarget.classList.add('active');
+    }
+
+    function showFactSub(sub) {
+      document.querySelectorAll('.fact-sub').forEach(s => s.style.display = 'none');
+      document.getElementById('fact-sub-' + sub).style.display = 'block';
+    }
+
+    function showClientDocTab(tab) {
+      const list = document.getElementById('client-doc-list');
+      const detail = document.getElementById('client-doc-detail');
+      const tabs = document.querySelectorAll('#client-documents .section-tab');
+      tabs.forEach(t => t.classList.remove('active'));
+      if (tab === 'detail') {
+        list.style.display = 'none';
+        detail.style.display = 'block';
+        if (tabs[1]) tabs[1].classList.add('active');
+      } else {
+        list.style.display = 'block';
+        detail.style.display = 'none';
+        if (tabs[0]) tabs[0].classList.add('active');
+      }
+    }
+  </script>
+</body>
+</html>
